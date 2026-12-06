@@ -103,6 +103,12 @@ describe('POST /api/v1/auth/refresh', () => {
     const { cookie } = await newUserLogin();
     const first = await refresh(cookie).expect(200);
     const newest = cookieValue(first);
+    await inTx(migrator, tenantId, (c) =>
+      c.query(
+        "update refresh_tokens set used_at = now() - interval '1 minute' where token_hash = $1",
+        [RefreshTokenService.hash(cookie)],
+      ),
+    );
 
     const reuse = await refresh(cookie).expect(401);
     expect(apiErrorSchema.parse(reuse.body).code).toBe('UNAUTHENTICATED');
@@ -149,11 +155,44 @@ describe('POST /api/v1/auth/refresh', () => {
     await refresh(cookie).expect(401);
   });
 
-  it('lets exactly one of two concurrent refreshes with the same token succeed', async () => {
+  const sessionRevoked = async (cookie: string) => {
+    const rows = await inTx(migrator, tenantId, (c) =>
+      c.query(
+        'select revoked_at from auth_sessions where id = (select session_id from refresh_tokens where token_hash = $1)',
+        [RefreshTokenService.hash(cookie)],
+      ),
+    );
+    return rows.rows[0].revoked_at !== null;
+  };
+
+  it('accepts two concurrent refreshes with the same token and keeps the session', async () => {
     const { cookie } = await newUserLogin();
     const results = await Promise.all([refresh(cookie), refresh(cookie)]);
-    const statuses = results.map((r) => r.status).sort();
-    expect(statuses).toEqual([200, 401]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(await sessionRevoked(cookie)).toBe(false);
+    await refresh(cookieValue(results[0]!)).expect(200);
+  });
+
+  it('reuse within grace window is accepted', async () => {
+    const { cookie } = await newUserLogin();
+    const first = await refresh(cookie).expect(200);
+    const second = await refresh(cookie).expect(200);
+    expect(cookieValue(second)).not.toBe(cookieValue(first));
+    expect(await sessionRevoked(cookie)).toBe(false);
+  });
+
+  it('reuse after grace window revokes the session', async () => {
+    const { cookie } = await newUserLogin();
+    const first = await refresh(cookie).expect(200);
+    await inTx(migrator, tenantId, (c) =>
+      c.query(
+        "update refresh_tokens set used_at = now() - interval '1 minute' where token_hash = $1",
+        [RefreshTokenService.hash(cookie)],
+      ),
+    );
+    await refresh(cookie).expect(401);
+    expect(await sessionRevoked(cookie)).toBe(true);
+    await refresh(cookieValue(first)).expect(401);
   });
 
   it('does not let a deactivated user refresh, and revokes the session', async () => {

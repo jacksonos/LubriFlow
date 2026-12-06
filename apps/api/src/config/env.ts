@@ -16,6 +16,8 @@ export const envSchema = z.object({
   // Spec: access tokens live at most 15 minutes.
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(1).max(900).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
+  // A refresh token reused within this window is accepted (concurrent tabs); later reuse revokes.
+  REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).default(20),
   // Browsers accept Secure cookies on http://localhost, so keep true even in dev.
   COOKIE_SECURE: z
     .enum(['true', 'false'])

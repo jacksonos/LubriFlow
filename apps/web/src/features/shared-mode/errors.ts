@@ -19,9 +19,6 @@ export function identifyErrorMessage(error: unknown): string {
 export function exitErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.statusCode === 401) return 'Credenciales incorrectas';
-    if (error.statusCode === 403) {
-      return 'Solo un administrador de esta sucursal puede salir del modo operarios';
-    }
     if (error.statusCode === 429 || error.code === ErrorCode.RATE_LIMITED) {
       const m = minutesFrom(error);
       return `Demasiados intentos. Intenta de nuevo en ${m} ${m === 1 ? 'minuto' : 'minutos'}`;

@@ -188,14 +188,14 @@ describe('shared device mode', () => {
     it('a cashier cannot leave shared mode', async () => {
       const d = await deviceFor();
       const cashier = await newUser('cashier', branchA);
-      await exit(d.token, { email: cashier.email, password: PASSWORD }).expect(403);
+      await exit(d.token, { email: cashier.email, password: PASSWORD }).expect(401);
       await refresh(d.cookie).expect(200);
     });
 
     it('an admin of another branch cannot leave shared mode', async () => {
       const d = await deviceFor();
       const other = await newUser('admin', branchB);
-      await exit(d.token, { email: other.email, password: PASSWORD }).expect(403);
+      await exit(d.token, { email: other.email, password: PASSWORD }).expect(401);
     });
 
     it('an inactive admin cannot leave shared mode', async () => {

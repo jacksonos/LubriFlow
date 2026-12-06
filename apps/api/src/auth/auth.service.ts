@@ -101,16 +101,14 @@ export class AuthService {
         message: 'Not in shared operator mode',
       });
     }
-    const verified = await this.verifyCredentials(input, ip);
-    // Another tenant's user looks exactly like wrong credentials.
-    if (verified.tenantId !== device.tenantId) throw invalidCredentials();
-    const role = await this.access.getEffectiveRole(verified.id, device.branchId);
-    if (role !== 'owner' && role !== 'admin') {
-      throw new ForbiddenException({
-        code: ErrorCode.FORBIDDEN,
-        message: 'Owner or admin of this branch required',
-      });
-    }
+    const branchId = device.branchId;
+    // Lacking admin rights (or belonging to another tenant) is indistinguishable from a wrong
+    // password and counts as a failed attempt, so a device holder cannot confirm guessed passwords.
+    const verified = await this.verifyCredentials(input, ip, async (candidate) => {
+      if (candidate.tenantId !== device.tenantId) return false;
+      const role = await this.access.getEffectiveRole(candidate.id, branchId);
+      return role === 'owner' || role === 'admin';
+    });
     const tx = this.tenantDb.current();
     await this.revokeSession(tx, device.sessionId);
     const { sessionId, refreshToken } = await this.createSession(
@@ -124,7 +122,11 @@ export class AuthService {
   }
 
   /** Throttle check + password verification + active check; records the attempt. */
-  private async verifyCredentials(input: LoginRequest, ip: string | null): Promise<AuthUserRow> {
+  private async verifyCredentials(
+    input: LoginRequest,
+    ip: string | null,
+    authorize?: (user: AuthUserRow) => Promise<boolean>,
+  ): Promise<AuthUserRow> {
     await this.assertNotThrottled(input.email, ip);
     const user = await this.lookup.findUserByEmail(input.email);
 
@@ -132,6 +134,7 @@ export class AuthService {
     if (user?.passwordHash) {
       ok =
         (await this.hasher.verify(user.passwordHash, input.password)) && user.status === 'active';
+      if (ok && authorize) ok = await authorize(user);
     } else {
       await this.hasher.verifyDummy(input.password);
     }
@@ -177,7 +180,8 @@ export class AuthService {
 
   /**
    * Rotates a refresh token (single use). Returns a new access token and refresh token, or throws
-   * 401 UNAUTHENTICATED. Reuse of an already-used token revokes the whole session (revoked_at on
+   * 401 UNAUTHENTICATED. Reuse of an already-used token within REFRESH_REUSE_GRACE_SECONDS is accepted (a new pair is
+   * issued for the same session); older reuse revokes the whole session (revoked_at on
    * the session invalidates every token, since lookups check session revocation).
    */
   async refresh(rawToken: string): Promise<IssuedSession> {
@@ -197,7 +201,12 @@ export class AuthService {
             .set({ revokedAt: new Date() })
             .where(and(eq(authSessions.id, found.sessionId), isNull(authSessions.revokedAt)));
 
-        if (found.usedAt) {
+        const graceMs = this.config.get('REFRESH_REUSE_GRACE_SECONDS') * 1000;
+        const withinGrace = (usedAt: Date) => Date.now() - usedAt.getTime() <= graceMs;
+
+        // Already used: a reuse inside the grace window (e.g. two tabs refreshing at once) is
+        // accepted; an older reuse is treated as theft and revokes the session.
+        if (found.usedAt && !withinGrace(found.usedAt)) {
           await revoke();
           return { ok: false };
         }
@@ -209,15 +218,24 @@ export class AuthService {
           await revoke();
           return { ok: false };
         }
-        // Conditional update makes concurrent use of the same token race-safe: only one wins.
-        const claimed = await tx
-          .update(refreshTokens)
-          .set({ usedAt: new Date() })
-          .where(and(eq(refreshTokens.id, found.tokenId), isNull(refreshTokens.usedAt)))
-          .returning({ id: refreshTokens.id });
-        if (claimed.length === 0) {
-          await revoke();
-          return { ok: false };
+        if (!found.usedAt) {
+          // Conditional update makes concurrent first use race-safe: only one claims it.
+          const claimed = await tx
+            .update(refreshTokens)
+            .set({ usedAt: new Date() })
+            .where(and(eq(refreshTokens.id, found.tokenId), isNull(refreshTokens.usedAt)))
+            .returning({ id: refreshTokens.id });
+          if (claimed.length === 0) {
+            // Lost the race: apply the same grace rule to the winner's used_at.
+            const [row] = await tx
+              .select({ usedAt: refreshTokens.usedAt })
+              .from(refreshTokens)
+              .where(eq(refreshTokens.id, found.tokenId));
+            if (!row?.usedAt || !withinGrace(row.usedAt)) {
+              await revoke();
+              return { ok: false };
+            }
+          }
         }
         const refreshToken = await this.refreshTokens.issue(tx, found.tenantId, found.sessionId);
         await tx

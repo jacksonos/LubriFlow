@@ -167,17 +167,16 @@ describe('exit shared mode', () => {
     expect(api.exitSharedMode).not.toHaveBeenCalled();
   });
 
-  it('maps 403 to the admin-only message', async () => {
+  it('does not reveal whether a non-admin password was valid', async () => {
+    // The API answers 401 INVALID_CREDENTIALS for a valid non-admin password too.
     vi.mocked(api.exitSharedMode).mockRejectedValue(
-      new api.ApiError({ statusCode: 403, code: 'FORBIDDEN', message: 'x' }),
+      new api.ApiError({ statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'x' }),
     );
     const { email, password } = await openExit();
-    fireEvent.change(email, { target: { value: 'ana@example.com' } });
-    fireEvent.change(password, { target: { value: 'secret' } });
+    fireEvent.change(email, { target: { value: 'cajero@example.com' } });
+    fireEvent.change(password, { target: { value: 'valid-but-not-admin' } });
     submit();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Solo un administrador de esta sucursal puede salir del modo operarios',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Credenciales incorrectas');
   });
 
   it('maps 401 to wrong credentials', async () => {

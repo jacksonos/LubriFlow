@@ -51,13 +51,47 @@ export class ApiExceptionFilter implements ExceptionFilter {
       if (obj.details !== undefined) body.details = obj.details;
       return body;
     }
-    this.logger.error(
-      exception instanceof Error ? (exception.stack ?? exception.message) : exception,
-    );
+    this.logUnexpected(exception);
     return {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: 'INTERNAL_ERROR',
       message: 'Internal server error',
     };
   }
+
+  /**
+   * Drizzle query errors embed the SQL parameters (emails, hashes) in their message, so the
+   * message is never logged for unknown errors: only the class name, pg diagnostics and the stack
+   * frames (with the message line removed).
+   */
+  private logUnexpected(exception: unknown): void {
+    if (!(exception instanceof Error)) {
+      this.logger.error(`Unhandled non-Error thrown: ${typeof exception}`);
+      return;
+    }
+    const pg = pgDiagnostics(exception) ?? pgDiagnostics(exception.cause);
+    const details = pg
+      ? ` (${Object.entries(pg)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(' ')})`
+      : '';
+    this.logger.error(`Unhandled ${exception.constructor.name}${details}`, framesOnly(exception));
+  }
+}
+
+function pgDiagnostics(err: unknown): Record<string, string> | undefined {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const e = err as Record<string, unknown>;
+  const out: Record<string, string> = {};
+  for (const key of ['code', 'constraint', 'table']) {
+    if (typeof e[key] === 'string') out[key] = e[key];
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Stack trace without the leading "Name: message" lines (the message may contain parameters). */
+function framesOnly(err: Error): string {
+  const lines = (err.stack ?? '').split('\n');
+  const firstFrame = lines.findIndex((l) => /^\s+at /.test(l));
+  return firstFrame === -1 ? '' : lines.slice(firstFrame).join('\n');
 }

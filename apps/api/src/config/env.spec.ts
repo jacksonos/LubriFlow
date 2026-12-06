@@ -17,6 +17,7 @@ describe('validateEnv', () => {
       JWT_SECRET: jwtSecret,
       ACCESS_TOKEN_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
+      REFRESH_REUSE_GRACE_SECONDS: 20,
       COOKIE_SECURE: true,
       LOGIN_MAX_FAILURES_PER_EMAIL: 5,
       LOGIN_MAX_FAILURES_PER_IP: 20,
