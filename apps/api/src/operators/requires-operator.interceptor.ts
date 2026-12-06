@@ -15,6 +15,7 @@ import { AccessTokenService } from '../auth/access-token.service.js';
 import type { AuthenticatedRequest } from '../auth/current-user.decorator.js';
 import { RequestContext } from '../db/request-context.js';
 import { TenantDb } from '../db/tenant-db.js';
+import { assertDeviceSessionActive } from './device-session.js';
 import { REQUIRES_OPERATOR_KEY } from './requires-operator.decorator.js';
 
 // Distinct from UNAUTHENTICATED so the web client does not refresh the access token and retry.
@@ -48,6 +49,7 @@ export class RequiresOperatorInterceptor implements NestInterceptor {
           message: 'Only available on a shared operator device',
         });
       }
+      await assertDeviceSessionActive(this.db, user.sessionId);
       const header = req.headers[OPERATOR_ASSERTION_HEADER.toLowerCase()];
       const token = Array.isArray(header) ? undefined : header;
       if (!token) throw unauthenticated('Operator identification required');

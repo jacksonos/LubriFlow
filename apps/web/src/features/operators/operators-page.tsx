@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,6 +21,7 @@ export function OperatorsPage() {
   const { selectedBranch } = useSession();
   const branchId = selectedBranch?.id;
   const allowed = canManageOperators(selectedBranch?.role);
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState<OperatorUser | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -40,8 +41,10 @@ export function OperatorsPage() {
       setNotice(null);
       setFailure(null);
     },
-    onSuccess: (_d, v) =>
-      setNotice(v.kind === 'remove' ? 'PIN eliminado' : 'Operario desbloqueado'),
+    onSuccess: (_d, v) => {
+      setNotice(v.kind === 'remove' ? 'PIN eliminado' : 'Operario desbloqueado');
+      void queryClient.invalidateQueries({ queryKey: ['operator-candidates', branchId] });
+    },
     onError: () => setFailure('No se pudo completar la acción. Intenta de nuevo'),
   });
 
@@ -74,22 +77,27 @@ export function OperatorsPage() {
             <span className="text-sm text-muted-foreground">
               {user.branchRoles.map(roleLabel).join(', ')}
             </span>
+            <span className="text-sm text-muted-foreground">
+              {user.hasPin ? 'Con PIN' : 'Sin PIN'}
+              {user.pinLocked ? ' · Bloqueado' : ''}
+            </span>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              aria-label={`Asignar o cambiar PIN de ${user.name}`}
+              aria-label={`${user.hasPin ? 'Cambiar' : 'Asignar'} PIN de ${user.name}`}
               onClick={() => {
                 setNotice(null);
                 setEditing(user);
               }}
             >
-              Asignar / Cambiar PIN
+              {user.hasPin ? 'Cambiar PIN' : 'Asignar PIN'}
             </Button>
             <Button
               size="sm"
               variant="outline"
               aria-label={`Quitar PIN de ${user.name}`}
+              disabled={!user.hasPin}
               onClick={() => action.mutate({ kind: 'remove', user })}
             >
               Quitar PIN
@@ -98,6 +106,7 @@ export function OperatorsPage() {
               size="sm"
               variant="outline"
               aria-label={`Desbloquear a ${user.name}`}
+              disabled={!user.pinLocked}
               onClick={() => action.mutate({ kind: 'unlock', user })}
             >
               Desbloquear
@@ -112,6 +121,7 @@ export function OperatorsPage() {
           onSaved={() => {
             setEditing(null);
             setNotice('PIN guardado');
+            void queryClient.invalidateQueries({ queryKey: ['operator-candidates', branchId] });
           }}
         />
       ) : null}

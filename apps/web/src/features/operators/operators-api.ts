@@ -6,6 +6,8 @@ const operatorUserSchema = z.object({
   name: z.string(),
   email: z.string().nullable(),
   status: z.enum(['active', 'inactive']),
+  hasPin: z.boolean(),
+  pinLocked: z.boolean(),
   roles: z.array(z.object({ id: z.string(), role: z.string(), branchId: z.string().nullable() })),
 });
 const usersSchema = z.array(operatorUserSchema);

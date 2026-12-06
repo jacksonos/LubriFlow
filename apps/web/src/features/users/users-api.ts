@@ -7,6 +7,8 @@ export const userViewSchema = z.object({
   name: z.string(),
   email: z.string().nullable(),
   status: z.enum(['active', 'inactive']),
+  hasPin: z.boolean(),
+  pinLocked: z.boolean(),
   roles: z.array(z.object({ id: uuidSchema, role: roleSchema, branchId: uuidSchema.nullable() })),
 });
 export type UserView = z.infer<typeof userViewSchema>;

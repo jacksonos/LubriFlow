@@ -7,6 +7,7 @@ import { ConfigService } from '../config/config.service.js';
 import { newId } from '../db/ids.js';
 import { operatorAssertions } from '../db/schema/index.js';
 import { TenantDb } from '../db/tenant-db.js';
+import { assertDeviceSessionActive } from './device-session.js';
 
 export const ASSERTION_TTL_SECONDS = 60;
 
@@ -58,6 +59,7 @@ export class OperatorAuthService {
     userId: string,
     pin: string,
   ): Promise<IdentifyResult> {
+    await assertDeviceSessionActive(this.db, ctx.deviceSessionId);
     const tx = this.db.current();
     // The row lock serializes concurrent attempts so the counter cannot be raced past the limit.
     const res = await tx.execute<OperatorRow>(

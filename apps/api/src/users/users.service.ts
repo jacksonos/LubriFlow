@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   ErrorCode,
   type AssignRoleRequest,
@@ -28,6 +28,8 @@ export interface UserView {
   name: string;
   email: string | null;
   status: 'active' | 'inactive';
+  hasPin: boolean;
+  pinLocked: boolean;
   roles: UserRoleView[];
 }
 
@@ -79,6 +81,8 @@ export class UsersService {
         name: users.name,
         email: users.email,
         status: users.status,
+        hasPin: sql<boolean>`${users.pinHash} is not null`,
+        pinLocked: sql<boolean>`coalesce(${users.pinLockedUntil} > now(), false)`,
       })
       .from(users)
       .where(inArray(users.id, ids))
@@ -134,6 +138,7 @@ export class UsersService {
   async assignRole(actor: Actor, userId: string, input: AssignRoleRequest): Promise<UserRoleView> {
     const tx = this.db.current();
     await this.requireUser(userId);
+    if (actor.role !== 'owner') await this.requireUserInBranch(userId, actor.branchId);
     await this.assertCanGrant(actor, input);
     const existing = await tx
       .select({ id: userRoles.id })
@@ -187,9 +192,10 @@ export class UsersService {
     await this.requireUser(userId);
     const roles = await tx.select().from(userRoles).where(eq(userRoles.userId, userId));
     if (actor.role !== 'owner') {
-      const ok = roles.every(
-        (r) => ADMIN_MANAGEABLE.includes(r.role) && r.branchId === actor.branchId,
-      );
+      // Roleless users (every() is vacuously true) are owner-only.
+      const ok =
+        roles.length > 0 &&
+        roles.every((r) => ADMIN_MANAGEABLE.includes(r.role) && r.branchId === actor.branchId);
       if (!ok) throw forbidden('Insufficient privileges to deactivate this user');
     }
     if (roles.some((r) => r.role === 'owner')) await this.assertNotLastOwner(userId);
@@ -258,6 +264,17 @@ export class UsersService {
     if (!u) throw notFound('User not found');
   }
 
+  /** 404 (same as unknown) unless the user holds a role in the branch, hiding other branches. */
+  private async requireUserInBranch(userId: string, branchId: string): Promise<void> {
+    const rows = await this.db
+      .current()
+      .select({ id: userRoles.id })
+      .from(userRoles)
+      .where(and(eq(userRoles.userId, userId), eq(userRoles.branchId, branchId)))
+      .limit(1);
+    if (rows.length === 0) throw notFound('User not found');
+  }
+
   private visibleRoles(
     actor: Actor,
     roles: { id: string; role: Role; branchId: string | null }[],
@@ -270,7 +287,14 @@ export class UsersService {
   private async view(actor: Actor, userId: string): Promise<UserView> {
     const tx = this.db.current();
     const [u] = await tx
-      .select({ id: users.id, name: users.name, email: users.email, status: users.status })
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        status: users.status,
+        hasPin: sql<boolean>`${users.pinHash} is not null`,
+        pinLocked: sql<boolean>`coalesce(${users.pinLockedUntil} > now(), false)`,
+      })
       .from(users)
       .where(eq(users.id, userId));
     if (!u) throw notFound('User not found');

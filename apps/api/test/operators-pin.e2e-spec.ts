@@ -105,7 +105,9 @@ describe('operator PIN management', () => {
       .set('Authorization', `Bearer ${await tokens.sign({ sub: s.admin, tid: s.t, sid: newId() })}`)
       .set(BRANCH_ID_HEADER, s.branch);
     expect(list.status).toBe(200);
-    expect(JSON.stringify(list.body)).not.toMatch(/pin/i);
+    expect(JSON.stringify(list.body)).not.toMatch(/argon2|pin_hash|pinHash|pin_failed/i);
+    const washer = list.body.find((u: { id: string }) => u.id === s.washer);
+    expect(washer).toMatchObject({ hasPin: true, pinLocked: false });
   });
 
   it('Non-numeric or wrong-length PIN is rejected', async () => {

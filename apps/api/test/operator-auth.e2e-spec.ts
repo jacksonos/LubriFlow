@@ -213,6 +213,17 @@ describe('operator identification', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/pin|hash|argon/i);
   });
 
+  it('Revoked device session cannot identify (401 UNAUTHENTICATED)', async () => {
+    const s = await setup();
+    const id = await operator(s, 'Wendy');
+    await inTx(migrator, s.t, (c) =>
+      c.query('update auth_sessions set revoked_at = now() where id = $1', [s.sid]),
+    );
+    const res = await identify(s, id, PIN).expect(401);
+    expect(res.body.code).toBe('UNAUTHENTICATED');
+    expect(await assertions(s, id)).toHaveLength(0);
+  });
+
   it('Operator from another branch cannot identify', async () => {
     const s = await setup();
     const o = await operator(s, 'Elsewhere', 'washer', s.other);

@@ -182,6 +182,17 @@ describe('@RequiresOperator', () => {
     await act(s, await assertion(s, { sid })).expect(401);
   });
 
+  it('revoked device session: previously issued assertion is rejected', async () => {
+    const s = await setup();
+    const a = await assertion(s);
+    await inTx(migrator, s.t, (c) =>
+      c.query('update auth_sessions set revoked_at = now() where id = $1', [s.sid]),
+    );
+    const res = await act(s, a).expect(401);
+    expect(apiErrorSchema.parse(res.body).code).toBe('UNAUTHENTICATED');
+    expect(await consumed(s, jtiOf(a))).toBeNull();
+  });
+
   it('assertion for another branch is rejected', async () => {
     const s = await setup();
     await act(s, await assertion(s, { bid: s.other })).expect(401);

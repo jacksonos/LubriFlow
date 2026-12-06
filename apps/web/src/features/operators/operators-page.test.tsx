@@ -27,6 +27,8 @@ const USERS = [
     name: 'Zoe Owner',
     email: null,
     status: 'active',
+    hasPin: false,
+    pinLocked: false,
     roles: [{ id: 'r0', role: 'owner', branchId: null }],
   },
   {
@@ -34,6 +36,8 @@ const USERS = [
     name: 'Luis Lavador',
     email: null,
     status: 'active',
+    hasPin: true,
+    pinLocked: true,
     roles: [{ id: 'r1', role: 'washer', branchId: B1 }],
   },
 ];
@@ -56,7 +60,7 @@ function putCalls() {
 async function openDialog() {
   vi.mocked(api.getMe).mockResolvedValue(makeMe('admin'));
   renderApp('/operators');
-  fireEvent.click(await screen.findByRole('button', { name: /Asignar o cambiar PIN de Luis/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Cambiar PIN de Luis/ }));
   return {
     pin: await screen.findByLabelText('PIN (4 dígitos)'),
     confirm: screen.getByLabelText('Confirmar PIN'),
@@ -122,6 +126,35 @@ describe('OperatorsPage', () => {
         branchScoped: true,
       }),
     );
+  });
+
+  it('shows PIN and lock status and gates the actions on it', async () => {
+    vi.mocked(api.getMe).mockResolvedValue(makeMe('admin'));
+    vi.mocked(api.apiFetch).mockImplementation(async (path: string) =>
+      path === '/users'
+        ? [
+            ...USERS,
+            {
+              id: '77777777-7777-4777-8777-777777777777',
+              name: 'Pia Cajera',
+              email: null,
+              status: 'active',
+              hasPin: false,
+              pinLocked: false,
+              roles: [{ id: 'r2', role: 'cashier', branchId: B1 }],
+            },
+          ]
+        : undefined,
+    );
+    renderApp('/operators');
+    expect(await screen.findByText(/Con PIN · Bloqueado/)).toBeInTheDocument();
+    expect(screen.getByText('Sin PIN')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Cambiar PIN de Luis/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Quitar PIN de Luis/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Desbloquear a Luis/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Asignar PIN de Pia/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Quitar PIN de Pia/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Desbloquear a Pia/ })).toBeDisabled();
   });
 
   it('hides the nav link and blocks the page for a cashier', async () => {

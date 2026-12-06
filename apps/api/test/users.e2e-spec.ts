@@ -138,6 +138,7 @@ describe('users module', () => {
     const s = await setup();
     const a = await as(s.admin, s.t, s.branch);
     const target = await createUser(migrator, s.t);
+    await assignRole(migrator, s.t, target, 'cashier', s.branch);
     for (const body of [
       { role: 'admin', branchId: s.branch },
       { role: 'owner', branchId: null },
@@ -158,8 +159,6 @@ describe('users module', () => {
         roles: [{ role: 'admin', branchId: s.branch }],
       })
       .expect(403);
-    expect(await roleRows(s.t, target)).toHaveLength(0);
-    await a.post(`/users/${target}/roles`, { role: 'washer', branchId: s.branch }).expect(201);
     expect(await roleRows(s.t, target)).toHaveLength(1);
   });
 
@@ -259,6 +258,51 @@ describe('users module', () => {
     const res = await a.post(`/users/${s.cashier}/deactivate`).expect(200);
     expect(res.body.status).toBe('inactive');
     await a.post(`/users/${s.cashier}/deactivate`).expect(200); // idempotent
+  });
+
+  it('admin cannot deactivate a roleless user; owner can', async () => {
+    const s = await setup();
+    const roleless = await createUser(migrator, s.t);
+    const a = await as(s.admin, s.t, s.branch);
+    await a.post(`/users/${roleless}/deactivate`).expect(403);
+    const o = await as(s.owner, s.t, s.branch);
+    const res = await o.post(`/users/${roleless}/deactivate`).expect(200);
+    expect(res.body.status).toBe('inactive');
+  });
+
+  it('admin can only assign roles to users holding a role in the working branch', async () => {
+    const s = await setup();
+    const a = await as(s.admin, s.t, s.branch);
+    const roleless = await createUser(migrator, s.t);
+    const elsewhere = await createUser(migrator, s.t);
+    await assignRole(migrator, s.t, elsewhere, 'washer', s.other);
+    const body = { role: 'washer', branchId: s.branch };
+    // Same 404 as an unknown user: no existence leak for roleless / other-branch users.
+    await a.post(`/users/${roleless}/roles`, body).expect(404);
+    await a.post(`/users/${elsewhere}/roles`, body).expect(404);
+    await a.post(`/users/${newId()}/roles`, body).expect(404);
+    await a.post(`/users/${s.cashier}/roles`, body).expect(409); // visible: already has a role here
+    const o = await as(s.owner, s.t, s.branch);
+    await o.post(`/users/${roleless}/roles`, body).expect(201);
+    await o.post(`/users/${elsewhere}/roles`, body).expect(201);
+  });
+
+  it('lists hasPin and pinLocked without leaking the hash', async () => {
+    const s = await setup();
+    await inTx(migrator, s.t, async (c) => {
+      await c.query(`update users set pin_hash = 'x-secret-hash' where id = $1`, [s.cashier]);
+      await c.query(
+        `update users set pin_hash = 'y-secret-hash', pin_locked_until = now() + interval '10 minutes' where id = $1`,
+        [s.admin],
+      );
+    });
+    const a = await as(s.admin, s.t, s.branch);
+    const res = await a.get('/users').expect(200);
+    const by = (id: string) => res.body.find((u: { id: string }) => u.id === id);
+    expect(by(s.cashier)).toMatchObject({ hasPin: true, pinLocked: false });
+    expect(by(s.admin)).toMatchObject({ hasPin: true, pinLocked: true });
+    expect(by(s.owner)).toMatchObject({ hasPin: false, pinLocked: false });
+    expect(JSON.stringify(res.body)).not.toMatch(/secret-hash|pin_hash|pinHash/);
   });
 
   it('admin cannot remove admin/owner roles or roles in other branches', async () => {
