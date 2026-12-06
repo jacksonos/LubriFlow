@@ -143,6 +143,13 @@ pg-boss (Postgres-backed queue) is the planned choice for PSE emission and retri
 - ESLint (flat config) + Prettier; `tsc -b` for typecheck.
 - Config loaded from environment and validated with zod at boot; `.env.example` committed, `.env*` ignored.
 
+### 13. Decisions from implementation review
+
+- **Refresh grace window:** a refresh token used within the last 20 seconds is accepted again and issues a fresh pair instead of counting as reuse. Two tabs (or a retried request after a lost response) refreshing at the same moment no longer revoke the session. Reuse after the window still revokes the whole session.
+- **Revoked device sessions:** access tokens stay stateless, but operator identification and operator-attributed actions re-check that the device session is not revoked, because they already run inside the tenant transaction. Other routes accept a revoked session's access token until it expires (at most 15 minutes).
+- **Failed actions keep the operator identification:** the assertion is consumed in the action's transaction, so a failed action can be retried within 60 s without a new PIN (confirmed with the product owner; spec wording amended).
+- **Global email uniqueness reveals registration:** creating a user with an email registered in another tenant returns a conflict. Accepted with the product owner as inherent to tenant-less login; the exposed fact (an email is registered) is low risk.
+
 ## Risks / Trade-offs
 
 - [Per-request transaction holds a connection for the whole request] → Keep handlers short; no external HTTP calls inside the request transaction (later modules call PSE from jobs). Revisit if pool exhaustion appears.

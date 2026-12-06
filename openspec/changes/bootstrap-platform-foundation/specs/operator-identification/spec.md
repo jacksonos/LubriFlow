@@ -33,7 +33,7 @@ An `owner` or `admin` SHALL be able to set or reset a 4-digit numeric PIN for an
 - **THEN** the PIN is rejected with a validation error
 
 ### Requirement: Operator identification by name and PIN
-On a device in shared operator mode, an operator SHALL identify by selecting their name and entering their PIN. A successful identification SHALL attribute exactly the next action, performed within 60 seconds, to that operator.
+On a device in shared operator mode, an operator SHALL identify by selecting their name and entering their PIN. A successful identification SHALL attribute exactly the next successfully completed action, performed within 60 seconds, to that operator. An action that fails SHALL NOT use up the identification.
 
 #### Scenario: Successful identification
 - **WHEN** an operator selects their name and enters the correct PIN
@@ -42,6 +42,10 @@ On a device in shared operator mode, an operator SHALL identify by selecting the
 #### Scenario: Identification expires
 - **WHEN** an operator identifies successfully but performs no action within 60 seconds
 - **THEN** the identification lapses and the operator must enter the PIN again
+
+#### Scenario: Failed action keeps the identification
+- **WHEN** an identified operator's action fails and the operator retries within 60 seconds
+- **THEN** the retry is attributed to the same operator without entering the PIN again
 
 #### Scenario: Wrong PIN
 - **WHEN** an operator enters an incorrect PIN
