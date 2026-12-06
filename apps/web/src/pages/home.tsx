@@ -1,11 +1,11 @@
-import { Button } from '@/components/ui/button';
+import { useSession } from '@/features/session/session-context';
 
 export function HomePage() {
+  const { me } = useSession();
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-6 p-8 text-center">
-      <h1 className="text-4xl font-bold tracking-tight md:text-5xl">LubriFlow</h1>
-      <p className="text-lg text-muted-foreground">Workshop management, ready for the tablet.</p>
-      <Button size="lg">Get started</Button>
-    </main>
+    <section className="mx-auto flex max-w-3xl flex-col gap-2 py-8">
+      <h1 className="text-3xl font-bold tracking-tight">Inicio</h1>
+      <p className="text-lg text-muted-foreground">Hola, {me?.user.name}.</p>
+    </section>
   );
 }
