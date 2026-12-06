@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
   type CanActivate,
@@ -10,6 +11,7 @@ import { RequestContext } from '../db/request-context.js';
 import { AccessTokenService } from './access-token.service.js';
 import type { AuthenticatedRequest, AuthUser } from './current-user.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
+import { SHARED_DEVICE_ALLOWED_KEY } from './shared-device-allowed.decorator.js';
 
 const unauthenticated = () =>
   new UnauthorizedException({
@@ -19,6 +21,7 @@ const unauthenticated = () =>
 
 /**
  * Global guard: routes are denied unless marked @Public() (handler or controller).
+ * Also enforces token scope (see @SharedDeviceAllowed()).
  * Stateless by design: it only verifies the JWT and never hits the database, so session
  * revocation takes effect at the next refresh (access token TTL, at most 15 minutes).
  */
@@ -52,7 +55,21 @@ export class JwtAuthGuard implements CanActivate {
       tenantId: claims.tid,
       sessionId: claims.sid,
       ...(claims.scope ? { scope: claims.scope } : {}),
+      ...(claims.bid ? { branchId: claims.bid } : {}),
     };
+    // Shared-device tokens may only call routes explicitly marked @SharedDeviceAllowed().
+    if (claims.scope === 'shared_device') {
+      const allowed = this.reflector.getAllAndOverride<boolean | undefined>(
+        SHARED_DEVICE_ALLOWED_KEY,
+        [ctx.getHandler(), ctx.getClass()],
+      );
+      if (!allowed) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Not allowed in shared operator mode',
+        });
+      }
+    }
     req.user = user;
     RequestContext.set({ userId: user.userId, tenantId: user.tenantId, sessionId: user.sessionId });
     return true;

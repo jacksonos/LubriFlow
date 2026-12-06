@@ -22,3 +22,11 @@ export type RefreshResponse = LoginResponse;
 /** Logout responds 200 with { ok: true }. */
 export const logoutResponseSchema = z.object({ ok: z.literal(true) });
 export type LogoutResponse = z.infer<typeof logoutResponseSchema>;
+
+/** Enabling shared operator mode returns the device token and its fixed branch. */
+export const sharedDeviceResponseSchema = loginResponseSchema.extend({ branchId: z.uuid() });
+export type SharedDeviceResponse = z.infer<typeof sharedDeviceResponseSchema>;
+
+/** Leaving shared mode: credentials of an owner/admin of the device's branch. */
+export const sharedDeviceExitRequestSchema = loginRequestSchema;
+export type SharedDeviceExitRequest = LoginRequest;

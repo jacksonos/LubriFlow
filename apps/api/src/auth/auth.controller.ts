@@ -6,9 +6,18 @@ import {
   loginRequestSchema,
   type LoginRequest,
   type LoginResponse,
+  sharedDeviceExitRequestSchema,
   type LogoutResponse,
+  type SharedDeviceExitRequest,
+  type SharedDeviceResponse,
   type RefreshResponse,
 } from '@lubriflow/shared';
+import {
+  BranchScoped,
+  CurrentBranch,
+  type WorkingBranch,
+} from '../access/branch-scoped.decorator.js';
+import { Roles } from '../access/roles.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser, type AuthUser } from './current-user.decorator.js';
@@ -18,6 +27,7 @@ import {
   REFRESH_COOKIE_PATH,
   RefreshTokenService,
 } from './refresh-token.service.js';
+import { SharedDeviceAllowed } from './shared-device-allowed.decorator.js';
 import { SessionService } from './session.service.js';
 
 @Controller('auth')
@@ -92,5 +102,47 @@ export class AuthController {
     delete opts.maxAge;
     res.clearCookie(REFRESH_COOKIE, { ...opts, path: REFRESH_COOKIE_PATH });
     return { ok: true };
+  }
+
+  /**
+   * Switches this device into shared operator mode for the working branch. Called with a normal
+   * user token of an owner/admin; the caller's user session is revoked and the response carries a
+   * 'shared_device' access token (plus the device refresh cookie).
+   */
+  @Post('shared-device')
+  @BranchScoped()
+  @Roles('owner', 'admin')
+  @HttpCode(200)
+  async enableSharedDevice(
+    @CurrentUser() user: AuthUser,
+    @CurrentBranch() branch: WorkingBranch,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SharedDeviceResponse> {
+    const { refreshToken, ...response } = await this.auth.enableSharedDevice(user, branch.branchId);
+    res.cookie(REFRESH_COOKIE, refreshToken, this.refreshTokens.cookieOptions());
+    return response;
+  }
+
+  /**
+   * Leaves shared operator mode. Authorized by the owner/admin password in the body rather than
+   * by @Roles (the device token's user is not the one proving authority), hence the allowlist
+   * entry in test/roles.e2e-spec.ts.
+   */
+  @SharedDeviceAllowed()
+  @Post('shared-device/exit')
+  @HttpCode(200)
+  async exitSharedDevice(
+    @CurrentUser() device: AuthUser,
+    @Body(new ZodValidationPipe(sharedDeviceExitRequestSchema)) body: SharedDeviceExitRequest,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponse> {
+    const { refreshToken, ...response } = await this.auth.exitSharedDevice(
+      device,
+      body,
+      req.ip ?? null,
+    );
+    res.cookie(REFRESH_COOKIE, refreshToken, this.refreshTokens.cookieOptions());
+    return response;
   }
 }

@@ -6,8 +6,10 @@ export interface AccessTokenClaims {
   sub: string;
   tid: string;
   sid: string;
-  /** Optional token scope; enforced by later tasks (shared-device restrictions). */
+  /** Token scope; 'shared_device' tokens are restricted to @SharedDeviceAllowed() routes. */
   scope?: TokenScope;
+  /** Fixed working branch; present (and required) exactly for 'shared_device' tokens. */
+  bid?: string;
 }
 
 export type TokenScope = 'user' | 'shared_device';
@@ -28,6 +30,7 @@ export class AccessTokenService {
       tid: claims.tid,
       sid: claims.sid,
       ...(claims.scope ? { scope: claims.scope } : {}),
+      ...(claims.bid ? { bid: claims.bid } : {}),
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(claims.sub)
@@ -46,6 +49,10 @@ export class AccessTokenService {
     const { scope } = payload;
     if (scope === undefined) return { sub, tid, sid };
     if (scope !== 'user' && scope !== 'shared_device') throw new Error('Invalid token scope');
+    if (scope === 'shared_device') {
+      if (typeof payload.bid !== 'string') throw new Error('Shared-device token without branch');
+      return { sub, tid, sid, scope, bid: payload.bid };
+    }
     return { sub, tid, sid, scope };
   }
 }

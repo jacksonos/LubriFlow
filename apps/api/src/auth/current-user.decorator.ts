@@ -6,8 +6,10 @@ export interface AuthUser {
   userId: string;
   tenantId: string;
   sessionId: string;
-  /** Present when the token carries a scope claim; not enforced yet (task 6.3). */
+  /** Present when the token carries a scope claim ('shared_device' is restricted by the guard). */
   scope?: TokenScope;
+  /** Fixed branch of a shared-device session (claim `bid`). */
+  branchId?: string;
 }
 
 export type AuthenticatedRequest = Request & { user?: AuthUser };

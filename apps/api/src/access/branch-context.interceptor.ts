@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { defer, mergeMap, type Observable } from 'rxjs';
 import { BRANCH_ID_HEADER, ErrorCode, uuidSchema } from '@lubriflow/shared';
+import type { AuthenticatedRequest } from '../auth/current-user.decorator.js';
 import { RequestContext } from '../db/request-context.js';
 import { branches } from '../db/schema/index.js';
 import { TenantDb } from '../db/tenant-db.js';
@@ -50,6 +51,11 @@ export class BranchContextInterceptor implements NestInterceptor {
         });
       }
       const branchId = parsed.data;
+      // A shared-device session is pinned to its branch; the header cannot pick another one.
+      const authUser = (req as AuthenticatedRequest).user;
+      if (authUser?.scope === 'shared_device' && authUser.branchId !== branchId) {
+        throw forbidden('Branch not available');
+      }
       const userId = RequestContext.get()?.userId;
       if (!userId) throw forbidden('Forbidden');
 

@@ -58,7 +58,12 @@ class TestModule {}
 class ScanModule {}
 
 /** Authenticated routes that intentionally have no @Roles. */
-const NO_ROLES_ALLOWLIST = new Set(['GET /me', 'POST /auth/logout']);
+const NO_ROLES_ALLOWLIST = new Set([
+  'GET /me',
+  'POST /auth/logout',
+  // Authorized by the owner/admin password in the body (see AuthController).
+  'POST /auth/shared-device/exit',
+]);
 
 describe('access control: operations are authorized by role', () => {
   let app: INestApplication;

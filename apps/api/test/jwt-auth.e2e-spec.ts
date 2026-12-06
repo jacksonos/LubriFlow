@@ -142,11 +142,11 @@ describe('global JWT guard', () => {
     expect(res.body).toEqual({ userId: userA, tenantId: A, sessionId: sid });
   });
 
-  it('exposes an optional scope claim without enforcing it', async () => {
+  it('exposes the scope claim (shared_device enforcement is covered in shared-device specs)', async () => {
     const sid = newId();
-    const token = await tokens.sign({ sub: userA, tid: A, sid, scope: 'shared_device' });
+    const token = await tokens.sign({ sub: userA, tid: A, sid, scope: 'user' });
     const res = await get('/guarded/me', token).expect(200);
-    expect(res.body.scope).toBe('shared_device');
+    expect(res.body.scope).toBe('user');
   });
 
   it('Session carries tenant context: each token sees only its own tenant', async () => {

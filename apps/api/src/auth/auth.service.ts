@@ -1,16 +1,29 @@
-import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ErrorCode, type LoginRequest, type LoginResponse } from '@lubriflow/shared';
+import { AccessService } from '../access/access.service.js';
 import { ConfigService } from '../config/config.service.js';
 import { TenantDb } from '../db/tenant-db.js';
 import { authSessions, refreshTokens, users } from '../db/schema/index.js';
+import type { Database } from '../db/tokens.js';
 import { AccessTokenService } from './access-token.service.js';
-import { AuthLookupRepository } from './auth-lookup.repository.js';
+import { AuthLookupRepository, type AuthUserRow } from './auth-lookup.repository.js';
+import type { AuthUser } from './current-user.decorator.js';
 import { PasswordHasher } from './password-hasher.service.js';
 import { RefreshTokenService } from './refresh-token.service.js';
 
 export interface IssuedSession extends LoginResponse {
   refreshToken: string;
+}
+
+export interface IssuedSharedDeviceSession extends IssuedSession {
+  branchId: string;
 }
 
 const invalidCredentials = () =>
@@ -34,9 +47,84 @@ export class AuthService {
     private readonly refreshTokens: RefreshTokenService,
     private readonly tenantDb: TenantDb,
     private readonly config: ConfigService,
+    private readonly access: AccessService,
   ) {}
 
   async login(input: LoginRequest, ip: string | null): Promise<IssuedSession> {
+    const user = await this.verifyCredentials(input, ip);
+    const { sessionId, refreshToken } = await this.tenantDb.runInTenant(user.tenantId, (tx) =>
+      this.createSession(tx, user.tenantId, user.id, 'user', null),
+    );
+    return this.signIssued(user.tenantId, user.id, sessionId, 'user', null, refreshToken);
+  }
+
+  /**
+   * Switches the device into shared operator mode. Runs in the request's tenant transaction:
+   * creates a NEW shared_device session pinned to the working branch (owned by the enabling
+   * user) and revokes the caller's current user session, so the tablet only holds the device one.
+   */
+  async enableSharedDevice(user: AuthUser, branchId: string): Promise<IssuedSharedDeviceSession> {
+    const tx = this.tenantDb.current();
+    const { sessionId, refreshToken } = await this.createSession(
+      tx,
+      user.tenantId,
+      user.userId,
+      'shared_device',
+      branchId,
+    );
+    await this.revokeSession(tx, user.sessionId);
+    const issued = await this.signIssued(
+      user.tenantId,
+      user.userId,
+      sessionId,
+      'shared_device',
+      branchId,
+      refreshToken,
+    );
+    return { ...issued, branchId };
+  }
+
+  /**
+   * Leaves shared operator mode. Requires the credentials of an owner/admin of the device's
+   * branch (owner is tenant-wide); same throttling as login. On any rejection nothing changes
+   * (the request transaction rolls back) and the device stays in shared mode. On success the
+   * device session is revoked and a normal user session is created for the verifying user.
+   */
+  async exitSharedDevice(
+    device: AuthUser,
+    input: LoginRequest,
+    ip: string | null,
+  ): Promise<IssuedSession> {
+    if (device.scope !== 'shared_device' || !device.branchId) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Not in shared operator mode',
+      });
+    }
+    const verified = await this.verifyCredentials(input, ip);
+    // Another tenant's user looks exactly like wrong credentials.
+    if (verified.tenantId !== device.tenantId) throw invalidCredentials();
+    const role = await this.access.getEffectiveRole(verified.id, device.branchId);
+    if (role !== 'owner' && role !== 'admin') {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Owner or admin of this branch required',
+      });
+    }
+    const tx = this.tenantDb.current();
+    await this.revokeSession(tx, device.sessionId);
+    const { sessionId, refreshToken } = await this.createSession(
+      tx,
+      verified.tenantId,
+      verified.id,
+      'user',
+      null,
+    );
+    return this.signIssued(verified.tenantId, verified.id, sessionId, 'user', null, refreshToken);
+  }
+
+  /** Throttle check + password verification + active check; records the attempt. */
+  private async verifyCredentials(input: LoginRequest, ip: string | null): Promise<AuthUserRow> {
     await this.assertNotThrottled(input.email, ip);
     const user = await this.lookup.findUserByEmail(input.email);
 
@@ -51,7 +139,7 @@ export class AuthService {
     await this.lookup.recordLoginAttempt(input.email, ip, ok);
     if (!user || !ok) throw invalidCredentials();
 
-    return this.startSession(user.tenantId, user.id);
+    return user;
   }
 
   /**
@@ -146,6 +234,9 @@ export class AuthService {
       tid: found.tenantId,
       sid: found.sessionId,
       scope: found.sessionKind,
+      ...(found.sessionKind === 'shared_device' && found.sessionBranchId
+        ? { bid: found.sessionBranchId }
+        : {}),
     });
     return {
       accessToken,
@@ -154,20 +245,43 @@ export class AuthService {
     };
   }
 
-  /** Creates a user session plus its first refresh token and signs an access token. */
-  private async startSession(tenantId: string, userId: string): Promise<IssuedSession> {
-    const { sessionId, refreshToken } = await this.tenantDb.runInTenant(tenantId, async (tx) => {
-      const [session] = await tx
-        .insert(authSessions)
-        .values({ tenantId, userId, kind: 'user' })
-        .returning({ id: authSessions.id });
-      const token = await this.refreshTokens.issue(tx, tenantId, session!.id);
-      return { sessionId: session!.id, refreshToken: token };
-    });
+  private async revokeSession(tx: Database, sessionId: string): Promise<void> {
+    await tx
+      .update(authSessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(authSessions.id, sessionId), isNull(authSessions.revokedAt)));
+  }
+
+  /** Inserts a session plus its first refresh token inside the given tenant transaction. */
+  private async createSession(
+    tx: Database,
+    tenantId: string,
+    userId: string,
+    kind: 'user' | 'shared_device',
+    branchId: string | null,
+  ): Promise<{ sessionId: string; refreshToken: string }> {
+    const [session] = await tx
+      .insert(authSessions)
+      .values({ tenantId, userId, kind, branchId })
+      .returning({ id: authSessions.id });
+    const refreshToken = await this.refreshTokens.issue(tx, tenantId, session!.id);
+    return { sessionId: session!.id, refreshToken };
+  }
+
+  private async signIssued(
+    tenantId: string,
+    userId: string,
+    sessionId: string,
+    scope: 'user' | 'shared_device',
+    branchId: string | null,
+    refreshToken: string,
+  ): Promise<IssuedSession> {
     const accessToken = await this.accessTokens.sign({
       sub: userId,
       tid: tenantId,
       sid: sessionId,
+      scope,
+      ...(scope === 'shared_device' && branchId ? { bid: branchId } : {}),
     });
     return { accessToken, expiresIn: this.accessTokens.expiresIn, refreshToken };
   }
