@@ -16,6 +16,7 @@ import {
   migratorPool,
 } from './support/fixtures.js';
 
+const GRACE = 20;
 const PASSWORD = 'correct horse battery';
 const rnd = () => Math.floor(Math.random() * 250);
 const cookieValue = (res: request.Response): string => {
@@ -61,6 +62,7 @@ describe('POST /api/v1/auth/refresh', () => {
 
   beforeAll(async () => {
     process.env.TRUST_PROXY = 'true';
+    process.env.REFRESH_REUSE_GRACE_SECONDS = String(GRACE);
     app = await createApp();
     await app.init();
     migrator = migratorPool();
@@ -71,6 +73,7 @@ describe('POST /api/v1/auth/refresh', () => {
 
   afterAll(async () => {
     delete process.env.TRUST_PROXY;
+    delete process.env.REFRESH_REUSE_GRACE_SECONDS;
     await cleanupAll(migrator, tenants);
     await migrator.end();
     await app.close();
@@ -205,5 +208,48 @@ describe('POST /api/v1/auth/refresh', () => {
       c.query('select revoked_at from auth_sessions where user_id = $1', [userId]),
     );
     expect(rows.rows[0].revoked_at).not.toBeNull();
+  });
+
+  const backdateUsedAt = (cookie: string, seconds: number) =>
+    inTx(migrator, tenantId, (c) =>
+      c.query(
+        'update refresh_tokens set used_at = now() - make_interval(secs => $2) where token_hash = $1',
+        [RefreshTokenService.hash(cookie), seconds],
+      ),
+    );
+
+  it('rejects a just-used token replayed in the grace window after the user was deactivated', async () => {
+    const { userId, cookie } = await newUserLogin();
+    await refresh(cookie).expect(200);
+    await inTx(migrator, tenantId, (c) =>
+      c.query("update users set status = 'inactive' where id = $1", [userId]),
+    );
+    await refresh(cookie).expect(401);
+    expect(await sessionRevoked(cookie)).toBe(true);
+  });
+
+  it('rejects a just-used token replayed in the grace window after the session was revoked', async () => {
+    const { cookie, accessToken } = await newUserLogin();
+    await refresh(cookie).expect(200);
+    await http()
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    await refresh(cookie).expect(401);
+    expect(await sessionRevoked(cookie)).toBe(true);
+  });
+
+  it('honours the grace bound: grace-2s is accepted, grace+2s revokes the session', async () => {
+    const inside = await newUserLogin();
+    await refresh(inside.cookie).expect(200);
+    await backdateUsedAt(inside.cookie, GRACE - 2);
+    await refresh(inside.cookie).expect(200);
+    expect(await sessionRevoked(inside.cookie)).toBe(false);
+
+    const outside = await newUserLogin();
+    await refresh(outside.cookie).expect(200);
+    await backdateUsedAt(outside.cookie, GRACE + 2);
+    await refresh(outside.cookie).expect(401);
+    expect(await sessionRevoked(outside.cookie)).toBe(true);
   });
 });

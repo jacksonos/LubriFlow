@@ -48,4 +48,13 @@ describe('ApiExceptionFilter logging', () => {
     expect(logged).toContain('23505');
     expect(logged).toContain('users_email_key');
   });
+
+  it('logs the message and stack of ordinary errors', () => {
+    const spy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    run(new TypeError('cannot read properties of undefined'));
+    const logged = spy.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
+    expect(logged).toContain('TypeError');
+    expect(logged).toContain('cannot read properties of undefined');
+    expect(logged).toContain('at ');
+  });
 });

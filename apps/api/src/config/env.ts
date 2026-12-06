@@ -17,7 +17,7 @@ export const envSchema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(1).max(900).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
   // A refresh token reused within this window is accepted (concurrent tabs); later reuse revokes.
-  REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).default(20),
+  REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(120).default(20),
   // Browsers accept Secure cookies on http://localhost, so keep true even in dev.
   COOKIE_SECURE: z
     .enum(['true', 'false'])

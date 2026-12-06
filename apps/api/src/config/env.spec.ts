@@ -43,4 +43,13 @@ describe('validateEnv', () => {
       validateEnv({ DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret, ACCESS_TOKEN_TTL_SECONDS: '901' }),
     ).toThrow(/ACCESS_TOKEN_TTL_SECONDS/);
   });
+  it('bounds REFRESH_REUSE_GRACE_SECONDS to 120', () => {
+    const base = { DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret };
+    expect(validateEnv({ ...base, REFRESH_REUSE_GRACE_SECONDS: '120' })).toMatchObject({
+      REFRESH_REUSE_GRACE_SECONDS: 120,
+    });
+    expect(() => validateEnv({ ...base, REFRESH_REUSE_GRACE_SECONDS: '121' })).toThrow(
+      /REFRESH_REUSE_GRACE_SECONDS/,
+    );
+  });
 });

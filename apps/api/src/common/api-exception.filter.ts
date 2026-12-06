@@ -60,13 +60,18 @@ export class ApiExceptionFilter implements ExceptionFilter {
   }
 
   /**
-   * Drizzle query errors embed the SQL parameters (emails, hashes) in their message, so the
-   * message is never logged for unknown errors: only the class name, pg diagnostics and the stack
-   * frames (with the message line removed).
+   * Drizzle query errors embed the SQL parameters (emails, hashes) in their message, so for those
+   * only the class name, pg diagnostics and the stack frames (message line removed) are logged.
+   * Every other error is logged with its message and stack.
    */
   private logUnexpected(exception: unknown): void {
     if (!(exception instanceof Error)) {
       this.logger.error(`Unhandled non-Error thrown: ${typeof exception}`);
+      return;
+    }
+    const name = exception.constructor.name;
+    if (name !== 'DrizzleQueryError') {
+      this.logger.error(`Unhandled ${name}: ${exception.message}`, exception.stack);
       return;
     }
     const pg = pgDiagnostics(exception) ?? pgDiagnostics(exception.cause);
@@ -75,7 +80,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
           .map(([k, v]) => `${k}=${v}`)
           .join(' ')})`
       : '';
-    this.logger.error(`Unhandled ${exception.constructor.name}${details}`, framesOnly(exception));
+    this.logger.error(`Unhandled ${name}${details}`, framesOnly(exception));
   }
 }
 
@@ -83,7 +88,7 @@ function pgDiagnostics(err: unknown): Record<string, string> | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
   const e = err as Record<string, unknown>;
   const out: Record<string, string> = {};
-  for (const key of ['code', 'constraint', 'table']) {
+  for (const key of ['code', 'constraint', 'table', 'column', 'routine']) {
     if (typeof e[key] === 'string') out[key] = e[key];
   }
   return Object.keys(out).length > 0 ? out : undefined;
