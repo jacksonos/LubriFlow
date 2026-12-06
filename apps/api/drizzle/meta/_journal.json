@@ -50,6 +50,20 @@
       "when": 1796540247433,
       "tag": "0006_rls_operator_assertions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796573650180,
+      "tag": "0007_refresh_session_tenant_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796573654456,
+      "tag": "0008_inline_tenant_id_fn",
+      "breakpoints": true
     }
   ]
 }

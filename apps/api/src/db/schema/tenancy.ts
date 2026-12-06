@@ -150,15 +150,21 @@ export const refreshTokens = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id),
-    sessionId: uuid('session_id')
-      .notNull()
-      .references(() => authSessions.id),
+    sessionId: uuid('session_id').notNull(),
     tokenHash: text('token_hash').notNull().unique(),
     createdAt: createdAt(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     usedAt: timestamp('used_at', { withTimezone: true }),
   },
-  (t) => [index('refresh_tokens_session_idx').on(t.sessionId)],
+  (t) => [
+    index('refresh_tokens_session_idx').on(t.sessionId),
+    // Composite FK: a token's session must belong to the same tenant (FK checks bypass RLS).
+    foreignKey({
+      columns: [t.tenantId, t.sessionId],
+      foreignColumns: [authSessions.tenantId, authSessions.id],
+      name: 'refresh_tokens_session_fk',
+    }),
+  ],
 );
 
 // Not tenant-scoped on purpose: attempts are recorded before a tenant is known

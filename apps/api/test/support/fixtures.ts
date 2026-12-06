@@ -106,6 +106,13 @@ export async function assignRole(
 }
 
 export async function cleanupTenant(migrator: pg.Pool, tenantId: string): Promise<void> {
+  // login_attempts is not tenant-scoped (no RLS); clear attempts for this tenant's user emails.
+  await inTx(migrator, tenantId, (c) =>
+    c.query(
+      'delete from login_attempts where email in (select email from users where tenant_id = $1 and email is not null)',
+      [tenantId],
+    ),
+  );
   await inTx(migrator, tenantId, async (c) => {
     await c.query('delete from operator_assertions where tenant_id = $1', [tenantId]);
     await c.query('delete from refresh_tokens where tenant_id = $1', [tenantId]);

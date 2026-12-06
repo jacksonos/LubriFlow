@@ -136,4 +136,36 @@ describe('row level security (as lubriflow_app)', () => {
       }
     });
   });
+
+  it('(f) app_current_tenant_id() has no SET clause so it can be inlined', async () => {
+    const { rows } = await inTx(null, (c) =>
+      c.query(
+        "select proconfig from pg_proc where proname = 'app_current_tenant_id' and pronamespace = 'public'::regnamespace",
+      ),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].proconfig).toBeNull();
+    // Still executable by the app role and still NULL without context.
+    const r = await inTx(null, (c) => c.query('select app_current_tenant_id() as t'));
+    expect(r.rows[0].t).toBeNull();
+  });
+
+  it('(g) refresh token cannot reference a session of another tenant', async () => {
+    const sessionId = newId();
+    await inTxOn(migrator, A.tenantId, (c) =>
+      c.query(
+        "insert into auth_sessions (id, tenant_id, user_id, kind) values ($1, $2, $3, 'user')",
+        [sessionId, A.tenantId, A.userId],
+      ),
+    );
+    const insert = (tenantId: string) =>
+      inTxOn(migrator, tenantId, (c) =>
+        c.query(
+          "insert into refresh_tokens (id, tenant_id, session_id, token_hash, expires_at) values ($1, $2, $3, $4, now() + interval '1 day')",
+          [newId(), tenantId, sessionId, `h-${newId()}`],
+        ),
+      );
+    await expect(insert(B.tenantId)).rejects.toThrow(/refresh_tokens_session_fk/);
+    await expect(insert(A.tenantId)).resolves.toBeDefined();
+  });
 });
