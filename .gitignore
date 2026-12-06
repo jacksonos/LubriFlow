@@ -1,4 +1,22 @@
 node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# Env files
 .env
 .env.*
+!.env.example
+
+# Claude local settings
 .claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { validateEnv } from './env.js';
+
+const dbUrl = 'postgres://u:p@localhost:5432/db';
+const jwtSecret = 'x'.repeat(32);
+
+describe('validateEnv', () => {
+  it('requires DATABASE_URL', () => {
+    expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
+  });
+  it('applies defaults', () => {
+    expect(validateEnv({ DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret })).toEqual({
+      NODE_ENV: 'development',
+      PORT: 3000,
+      DATABASE_URL: dbUrl,
+      JWT_SECRET: jwtSecret,
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+      COOKIE_SECURE: true,
+      LOGIN_MAX_FAILURES_PER_EMAIL: 5,
+      LOGIN_MAX_FAILURES_PER_IP: 20,
+      LOGIN_THROTTLE_WINDOW_MINUTES: 15,
+      TRUST_PROXY: false,
+    });
+  });
+  it('coerces PORT', () => {
+    expect(validateEnv({ PORT: '4000', DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret }).PORT).toBe(
+      4000,
+    );
+  });
+  it('fails with a clear message', () => {
+    expect(() =>
+      validateEnv({ NODE_ENV: 'nope', DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret }),
+    ).toThrow(/Invalid environment configuration/);
+  });
+  it('rejects a short JWT_SECRET and a TTL above 15 minutes', () => {
+    expect(() => validateEnv({ DATABASE_URL: dbUrl, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
+    expect(() =>
+      validateEnv({ DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret, ACCESS_TOKEN_TTL_SECONDS: '901' }),
+    ).toThrow(/ACCESS_TOKEN_TTL_SECONDS/);
+  });
+});
