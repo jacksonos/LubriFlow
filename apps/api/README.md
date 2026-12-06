@@ -7,7 +7,7 @@ transaction. Uses the migrator connection (`DATABASE_MIGRATOR_URL`; with `--test
 `TEST_DATABASE_MIGRATOR_URL`).
 
 ```sh
-pnpm --filter @lubriflow/api tenant:create -- \
+pnpm --filter @lubriflow/api tenant:create \
   --legal-name "Lubricentro Andino SAC" \
   --trade-name "Lubri Andino" \
   --ruc 20123456789 \

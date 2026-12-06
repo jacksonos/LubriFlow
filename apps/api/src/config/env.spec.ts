@@ -12,6 +12,7 @@ describe('validateEnv', () => {
     expect(validateEnv({ DATABASE_URL: dbUrl, JWT_SECRET: jwtSecret })).toEqual({
       NODE_ENV: 'development',
       PORT: 3000,
+      HOST: '0.0.0.0',
       DATABASE_URL: dbUrl,
       JWT_SECRET: jwtSecret,
       ACCESS_TOKEN_TTL_SECONDS: 900,

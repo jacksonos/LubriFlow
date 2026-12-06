@@ -3,4 +3,5 @@ import { ConfigService } from './config/config.service.js';
 
 const app = await createApp();
 app.enableShutdownHooks();
-await app.listen(app.get(ConfigService).get('PORT'));
+const config = app.get(ConfigService);
+await app.listen(config.get('PORT'), config.get('HOST'));

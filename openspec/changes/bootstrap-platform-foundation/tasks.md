@@ -60,7 +60,7 @@ Legend: **[P]** = can run in parallel with the other [P] tasks of the same group
 ## 8. Integration and docs
 
 - [x] 8.1 Update `AGENTS.md` commands table (install, dev, test, lint, typecheck, build, db migrate, docker compose) and layout section. Verify: each documented command runs successfully from a clean clone.
-- [ ] 8.2 End-to-end smoke check: `docker compose up`, migrate, `tenant:create`, start api + web, log in as owner, create a washer with PIN, enable shared mode, identify the washer. Verify: manual run following the documented steps, plus `pnpm build && pnpm lint && pnpm typecheck && pnpm test` all green.
+- [x] 8.2 End-to-end smoke check: `docker compose up`, migrate, `tenant:create`, start api + web, log in as owner, create a washer with PIN, enable shared mode, identify the washer. Verify: manual run following the documented steps, plus `pnpm build && pnpm lint && pnpm typecheck && pnpm test` all green.
 
 ## Workflow follow-up
 

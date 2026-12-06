@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "sh scripts/dev.sh",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "pnpm --filter @lubriflow/shared build && tsc -p tsconfig.json --noEmit",
     "lint": "pnpm --filter @lubriflow/shared build && eslint .",
     "test": "pnpm --filter @lubriflow/shared build && vitest run",

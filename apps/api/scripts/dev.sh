@@ -6,4 +6,5 @@ tsc -p tsconfig.build.json
 tsc -p tsconfig.build.json --watch --preserveWatchOutput &
 TSC_PID=$!
 trap 'kill $TSC_PID 2>/dev/null' EXIT INT TERM
-node --watch dist/main.js
+# Load apps/api/.env if present; already-exported variables win.
+node --env-file-if-exists=.env --watch dist/main.js

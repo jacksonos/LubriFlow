@@ -7,6 +7,8 @@ const postgresUrl = z
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // Bind address. Explicit IPv4 so 127.0.0.1 (Vite proxy, curl) always works; use :: for IPv6.
+  HOST: z.string().min(1).default('0.0.0.0'),
   // Runtime connection (lubriflow_app: DML only, subject to RLS).
   DATABASE_URL: postgresUrl,
   // HS256 signing key for access tokens.

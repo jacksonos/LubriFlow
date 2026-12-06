@@ -55,7 +55,11 @@ function promptHidden(label: string): Promise<string> {
   });
 }
 
+// pnpm forwards a literal `--` before script flags; drop it.
+const argv = process.argv.slice(2).filter((a, i) => !(i === 0 && a === '--'));
+
 const { values } = parseArgs({
+  args: argv,
   options: {
     'legal-name': { type: 'string' },
     'trade-name': { type: 'string' },

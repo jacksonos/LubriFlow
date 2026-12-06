@@ -30,7 +30,7 @@ Run from the repo root. Package-scoped commands use `pnpm --filter @lubriflow/<p
 | Generate custom (SQL) migration | `pnpm --filter @lubriflow/api exec drizzle-kit generate --custom --name=<name>` |
 | Run API (dev) | `pnpm --filter @lubriflow/api dev` |
 | Run web (dev) | `pnpm --filter @lubriflow/web dev` |
-| Create tenant | `pnpm --filter @lubriflow/api tenant:create -- <flags>` (see `apps/api/README.md`) |
+| Create tenant | `pnpm --filter @lubriflow/api tenant:create <flags>` (see `apps/api/README.md`) |
 | Test | `pnpm test` (API tests need the DB: `docker compose up -d` and `db:migrate:test`) |
 | Lint | `pnpm lint` |
 | Typecheck | `pnpm typecheck` |
