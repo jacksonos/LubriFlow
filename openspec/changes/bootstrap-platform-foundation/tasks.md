@@ -43,7 +43,7 @@ Legend: **[P]** = can run in parallel with the other [P] tasks of the same group
 
 ## 6. Operator identification (spec: operator-identification)
 
-- [ ] 6.1 Migration for PIN columns usage and `operator_assertions`; add PIN schemas (4 digits, reject repeated digits and straight sequences) to `packages/shared`. Verify: shared unit tests for "Non-numeric or wrong-length PIN is rejected" and "Trivial PINs are rejected".
+- [x] 6.1 Migration for PIN columns usage and `operator_assertions`; add PIN schemas (4 digits, reject repeated digits and straight sequences) to `packages/shared`. Verify: shared unit tests for "Non-numeric or wrong-length PIN is rejected" and "Trivial PINs are rejected".
 - [ ] 6.2 Implement set/reset PIN and unlock endpoints (owner/admin, operator must hold a role in the branch, argon2id hash, never returned). Verify: e2e tests "Admin sets a PIN" and "Admin unlocks".
 - [ ] 6.3 Implement shared device mode: enable (creates `shared_device` session bound to branch, restricted scope) and leave (requires owner/admin password of that branch); restricted-scope tokens rejected on management endpoints. Verify: e2e tests "Enabling shared mode" (operator list only) and "Leaving shared mode requires password".
 - [ ] 6.4 Implement `GET /operator-auth/operators` (active operators of the device branch) and `POST /operator-auth/identify` (name + PIN, lockout 5 → 15 min, issues 60 s single-use assertion). Verify: e2e tests "Successful identification", "Wrong PIN", "Operator is locked out", "Operator from another branch", "Deactivated operator".

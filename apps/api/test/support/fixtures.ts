@@ -107,6 +107,7 @@ export async function assignRole(
 
 export async function cleanupTenant(migrator: pg.Pool, tenantId: string): Promise<void> {
   await inTx(migrator, tenantId, async (c) => {
+    await c.query('delete from operator_assertions where tenant_id = $1', [tenantId]);
     await c.query('delete from refresh_tokens where tenant_id = $1', [tenantId]);
     await c.query('delete from auth_sessions where tenant_id = $1', [tenantId]);
     await c.query('delete from user_roles where tenant_id = $1', [tenantId]);

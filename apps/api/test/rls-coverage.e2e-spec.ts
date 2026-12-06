@@ -78,6 +78,10 @@ describe('RLS coverage guard (every tenant-scoped table)', () => {
           "insert into refresh_tokens (id, tenant_id, session_id, token_hash, expires_at) values ($1, $2, $3, $4, now() + interval '1 day')",
           [newId(), t, sid, `hash-${sid}`],
         );
+        await c.query(
+          "insert into operator_assertions (jti, tenant_id, user_id, device_session_id, expires_at) values ($1, $2, $3, $4, now() + interval '60 seconds')",
+          [newId(), t, user, sid],
+        );
       });
     }
   });
@@ -99,6 +103,7 @@ describe('RLS coverage guard (every tenant-scoped table)', () => {
       'user_roles',
       'auth_sessions',
       'refresh_tokens',
+      'operator_assertions',
     ])
       expect(names).toContain(n);
   });
@@ -138,9 +143,15 @@ describe('RLS coverage guard (every tenant-scoped table)', () => {
       expect(rows[0].n, `${t.name} leaked tenant B rows to tenant A`).toBe(0);
       // Sanity: seeded tables must show A's own rows, so a zero above is meaningful.
       if (
-        ['branches', 'users', 'user_roles', 'tenants', 'auth_sessions', 'refresh_tokens'].includes(
-          t.name,
-        )
+        [
+          'branches',
+          'users',
+          'user_roles',
+          'tenants',
+          'auth_sessions',
+          'refresh_tokens',
+          'operator_assertions',
+        ].includes(t.name)
       ) {
         const own = await inTx(app, A, (c) =>
           c.query(`select count(*)::int as n from "${t.name}" where ${t.tenantCol} = $1`, [A]),

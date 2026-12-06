@@ -36,6 +36,20 @@
       "when": 1796539354834,
       "tag": "0004_rls_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796540247237,
+      "tag": "0005_blushing_ser_duncan",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796540247433,
+      "tag": "0006_rls_operator_assertions",
+      "breakpoints": true
     }
   ]
 }

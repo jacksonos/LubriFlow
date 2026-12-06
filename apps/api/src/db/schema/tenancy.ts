@@ -135,6 +135,7 @@ export const authSessions = pgTable(
       columns: [t.tenantId, t.branchId],
       foreignColumns: [branches.tenantId, branches.id],
     }),
+    unique('auth_sessions_tenant_id_id_unique').on(t.tenantId, t.id),
     check(
       'auth_sessions_shared_device_branch',
       sql`${t.kind} <> 'shared_device' OR ${t.branchId} IS NOT NULL`,
@@ -174,5 +175,34 @@ export const loginAttempts = pgTable(
   (t) => [
     index('login_attempts_email_idx').on(t.email, t.attemptedAt),
     index('login_attempts_ip_idx').on(t.ip, t.attemptedAt),
+  ],
+);
+
+// Single-use operator assertions issued by shared-device PIN identification.
+export const operatorAssertions = pgTable(
+  'operator_assertions',
+  {
+    jti: uuid('jti').primaryKey().$defaultFn(newId),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    userId: uuid('user_id').notNull(),
+    deviceSessionId: uuid('device_session_id').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: 'operator_assertions_user_fk',
+      columns: [t.tenantId, t.userId],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    foreignKey({
+      name: 'operator_assertions_device_session_fk',
+      columns: [t.tenantId, t.deviceSessionId],
+      foreignColumns: [authSessions.tenantId, authSessions.id],
+    }),
+    index('operator_assertions_expires_at_idx').on(t.expiresAt),
   ],
 );
