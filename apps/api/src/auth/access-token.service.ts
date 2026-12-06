@@ -39,9 +39,32 @@ export class AccessTokenService {
       .sign(this.key);
   }
 
+  /**
+   * Single-use operator assertion (typ 'operator_assertion'): proves which operator identified on
+   * a shared device. Lives `ttlSeconds`; the jti is stored in operator_assertions.
+   */
+  signOperatorAssertion(c: {
+    jti: string;
+    sub: string;
+    tid: string;
+    sid: string;
+    bid: string;
+    ttlSeconds: number;
+  }): Promise<string> {
+    return new SignJWT({ typ: 'operator_assertion', tid: c.tid, sid: c.sid, bid: c.bid })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setJti(c.jti)
+      .setSubject(c.sub)
+      .setIssuedAt()
+      .setExpirationTime(`${c.ttlSeconds}s`)
+      .sign(this.key);
+  }
+
   /** Throws when the token is malformed, expired or not signed with HS256 and our key. */
   async verify(token: string): Promise<AccessTokenClaims> {
     const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
+    // Operator assertions share the key; they must never be usable as access tokens.
+    if (payload.typ !== undefined) throw new Error('Not an access token');
     const { sub, tid, sid } = payload;
     if (typeof sub !== 'string' || typeof tid !== 'string' || typeof sid !== 'string') {
       throw new Error('Invalid token claims');

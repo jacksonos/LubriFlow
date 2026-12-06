@@ -23,6 +23,9 @@ export const envSchema = z.object({
   LOGIN_MAX_FAILURES_PER_EMAIL: z.coerce.number().int().min(1).default(5),
   LOGIN_MAX_FAILURES_PER_IP: z.coerce.number().int().min(1).default(20),
   LOGIN_THROTTLE_WINDOW_MINUTES: z.coerce.number().int().min(1).default(15),
+  // Operator PIN lockout (spec: 5 consecutive failures lock identification for 15 minutes).
+  OPERATOR_PIN_MAX_FAILURES: z.coerce.number().int().min(1).default(5),
+  OPERATOR_PIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
   // Express "trust proxy": 'true' | 'false' | hop count | subnet/name list. Needed for a correct
   // client IP (req.ip) behind a reverse proxy; leave false when exposed directly.
   TRUST_PROXY: z

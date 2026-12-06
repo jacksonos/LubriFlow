@@ -20,6 +20,8 @@ describe('validateEnv', () => {
       LOGIN_MAX_FAILURES_PER_EMAIL: 5,
       LOGIN_MAX_FAILURES_PER_IP: 20,
       LOGIN_THROTTLE_WINDOW_MINUTES: 15,
+      OPERATOR_PIN_MAX_FAILURES: 5,
+      OPERATOR_PIN_LOCK_MINUTES: 15,
       TRUST_PROXY: false,
     });
   });

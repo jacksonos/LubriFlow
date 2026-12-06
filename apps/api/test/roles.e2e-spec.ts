@@ -63,6 +63,10 @@ const NO_ROLES_ALLOWLIST = new Set([
   'POST /auth/logout',
   // Authorized by the owner/admin password in the body (see AuthController).
   'POST /auth/shared-device/exit',
+  // Authorized by device scope: the controller requires a 'shared_device' token (403 otherwise),
+  // pinned to its branch by BranchContextInterceptor; operators are identified by PIN, not role.
+  'GET /operator-auth/operators',
+  'POST /operator-auth/identify',
 ]);
 
 describe('access control: operations are authorized by role', () => {
