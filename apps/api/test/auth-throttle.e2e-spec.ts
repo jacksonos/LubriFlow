@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import type pg from 'pg';
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiErrorSchema } from '@lubriflow/shared';
@@ -19,9 +20,12 @@ describe('login throttling', () => {
   const saved: Record<string, string | undefined> = {};
 
   // Unique client IP per call so tests do not share IP counters (TRUST_PROXY=true).
-  let ipCounter = 0;
-  const freshIp = () =>
-    `10.${Math.floor(ipCounter / 250)}.${ipCounter++ % 250}.${Math.floor(Math.random() * 250)}`;
+  // 24 random bits: login_attempts persist across runs, so a counter-based IP
+  // could collide with failures recorded by a previous run in the window.
+  const freshIp = () => {
+    const [a, b, c] = randomBytes(3);
+    return `10.${a}.${b}.${c}`;
+  };
 
   const login = (email: string, password: string, ip: string) =>
     request(app.getHttpServer())
