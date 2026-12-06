@@ -51,7 +51,7 @@ Legend: **[P]** = can run in parallel with the other [P] tasks of the same group
 
 ## 7. Web app shell (screens per design Decision 10)
 
-- [ ] 7.1 Implement API client (access token in memory, silent refresh on 401 with `X-Requested-With`, `X-Branch-Id` injection) using shared schemas. Verify: unit tests with mocked fetch for refresh-and-retry and logout-on-refresh-failure.
+- [x] 7.1 Implement API client (access token in memory, silent refresh on 401 with `X-Requested-With`, `X-Branch-Id` injection) using shared schemas. Verify: unit tests with mocked fetch for refresh-and-retry and logout-on-refresh-failure.
 - [ ] 7.2 [P] Implement login page and branch picker (auto-select when only one branch). Verify: component tests for error display and auto-select.
 - [ ] 7.3 [P] Implement user and role management screens (owner/admin only, hidden otherwise). Verify: component tests for role-based visibility and form validation.
 - [ ] 7.4 [P] Implement operator PIN management screen (set/reset/unlock). Verify: component test rejects trivial PIN client-side.

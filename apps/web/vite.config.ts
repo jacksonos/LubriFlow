@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:3000';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -30,6 +32,7 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  server: { proxy: { '/api': { target: apiTarget, changeOrigin: false } } },
   test: {
     environment: 'jsdom',
     globals: true,

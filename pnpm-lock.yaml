@@ -297,6 +297,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@lubriflow/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@radix-ui/react-slot':
         specifier: ^1.5.1
         version: 1.5.1(@types/react@19.3.3)(react@19.3.1)
@@ -321,6 +324,9 @@ importers:
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.5
