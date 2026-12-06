@@ -1,0 +1,1 @@
+-- Custom migration: intentionally empty baseline.
