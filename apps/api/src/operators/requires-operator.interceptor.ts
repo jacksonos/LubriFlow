@@ -17,8 +17,9 @@ import { RequestContext } from '../db/request-context.js';
 import { TenantDb } from '../db/tenant-db.js';
 import { REQUIRES_OPERATOR_KEY } from './requires-operator.decorator.js';
 
+// Distinct from UNAUTHENTICATED so the web client does not refresh the access token and retry.
 const unauthenticated = (message: string) =>
-  new UnauthorizedException({ code: ErrorCode.UNAUTHENTICATED, message });
+  new UnauthorizedException({ code: ErrorCode.OPERATOR_IDENTIFICATION_REQUIRED, message });
 
 /**
  * Enforces @RequiresOperator. Registered AFTER RolesInterceptor so it runs inside the request's

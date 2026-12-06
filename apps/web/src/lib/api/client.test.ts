@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { apiFetch, ApiError, logout } from './client';
+import { identifyOperator } from './shared-mode';
 import {
   getAccessToken,
   onSessionExpired,
@@ -44,6 +45,33 @@ describe('apiFetch', () => {
     await expect(apiFetch('/thing', { schema })).resolves.toEqual({ ok: true });
     expect(refreshCalls()).toHaveLength(1);
     expect(getAccessToken()).toBe('new');
+  });
+
+  it('does not refresh or retry a 401 with another code', async () => {
+    setAccessToken('old');
+    fetchMock.mockImplementation(async () =>
+      json(401, { statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'bad' }),
+    );
+    const err = await apiFetch('/auth/shared-device/exit', { method: 'POST', body: {} }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ statusCode: 401, code: 'INVALID_CREDENTIALS' });
+    expect(refreshCalls()).toHaveLength(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getAccessToken()).toBe('old');
+  });
+
+  it('a wrong PIN triggers exactly one identify request and no refresh', async () => {
+    setAccessToken('device');
+    fetchMock.mockImplementation(async () =>
+      json(401, { statusCode: 401, code: 'INVALID_CREDENTIALS', message: 'Identification failed' }),
+    );
+    await expect(
+      identifyOperator({ userId: '55555555-5555-4555-8555-555555555555', pin: '9999' }),
+    ).rejects.toMatchObject({ statusCode: 401, code: 'INVALID_CREDENTIALS' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refreshCalls()).toHaveLength(0);
   });
 
   it('dedupes concurrent 401s into one refresh', async () => {

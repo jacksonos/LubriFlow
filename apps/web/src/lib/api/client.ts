@@ -100,6 +100,20 @@ async function rawRequest<S extends z.ZodType>(
   });
 }
 
+/**
+ * Only an UNAUTHENTICATED 401 (expired/invalid access token) justifies refresh-and-retry. Other
+ * 401s (wrong PIN, wrong credentials, missing operator assertion) must not be re-sent: that would
+ * count a second failed attempt toward lockout.
+ */
+async function isExpiredToken(res: Response): Promise<boolean> {
+  try {
+    const parsed = apiErrorSchema.safeParse(await res.clone().json());
+    return parsed.success && parsed.data.code === 'UNAUTHENTICATED';
+  } catch {
+    return false;
+  }
+}
+
 let refreshInFlight: Promise<boolean> | null = null;
 
 /** Performs one silent refresh; concurrent callers share a single request. */
@@ -130,7 +144,7 @@ export async function apiFetch<S extends z.ZodType>(
 ): Promise<z.infer<S>> {
   let res = await rawRequest(path, opts);
 
-  if (res.status === 401 && !opts.anonymous && getAccessToken()) {
+  if (res.status === 401 && !opts.anonymous && getAccessToken() && (await isExpiredToken(res))) {
     const ok = await refreshSession();
     if (!ok) {
       clearAccessToken();

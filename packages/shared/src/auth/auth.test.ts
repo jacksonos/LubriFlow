@@ -60,6 +60,13 @@ describe('responses', () => {
   });
 });
 
+describe('ErrorCode', () => {
+  it('has a distinct operator identification code', () => {
+    expect(ErrorCode.OPERATOR_IDENTIFICATION_REQUIRED).toBe('OPERATOR_IDENTIFICATION_REQUIRED');
+    expect(ErrorCode.OPERATOR_IDENTIFICATION_REQUIRED).not.toBe(ErrorCode.UNAUTHENTICATED);
+  });
+});
+
 describe('apiErrorSchema', () => {
   it('parses with and without details', () => {
     const e = { statusCode: 401, code: ErrorCode.INVALID_CREDENTIALS, message: 'Invalid' };

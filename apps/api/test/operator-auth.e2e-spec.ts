@@ -148,7 +148,10 @@ describe('operator identification', () => {
     const w = await operator(s, 'Wendy');
     for (let i = 1; i <= 2; i++) {
       const res = await identify(s, w, '9999').expect(401);
-      expect(apiErrorSchema.parse(res.body).message).toBe('Identification failed');
+      expect(apiErrorSchema.parse(res.body)).toMatchObject({
+        code: ErrorCode.INVALID_CREDENTIALS,
+        message: 'Identification failed',
+      });
       expect((await row(s, w)).pin_failed_count).toBe(i);
     }
     expect(await assertions(s, w)).toHaveLength(0);
@@ -216,6 +219,7 @@ describe('operator identification', () => {
     expect((await list(s).expect(200)).body).toEqual([]);
     const res = await identify(s, o, PIN).expect(401);
     expect(res.body.message).toBe('Identification failed');
+    expect(res.body.code).toBe(ErrorCode.INVALID_CREDENTIALS);
     expect(await assertions(s, o)).toHaveLength(0);
   });
 

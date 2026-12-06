@@ -75,7 +75,7 @@ export class OperatorAuthController {
     res.status(401);
     return {
       statusCode: 401,
-      code: ErrorCode.UNAUTHENTICATED,
+      code: ErrorCode.INVALID_CREDENTIALS,
       message: 'Identification failed',
     };
   }

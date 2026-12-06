@@ -151,9 +151,10 @@ describe('@RequiresOperator', () => {
     const s = await setup();
     const a = await assertion(s, { expired: true });
     const res = await act(s, a).expect(401);
-    expect(apiErrorSchema.parse(res.body).message).toBe(
-      'Operator identification expired or already used',
-    );
+    expect(apiErrorSchema.parse(res.body)).toMatchObject({
+      code: 'OPERATOR_IDENTIFICATION_REQUIRED',
+      message: 'Operator identification expired or already used',
+    });
     expect(await consumed(s, jtiOf(a))).toBeNull();
     // A JWT whose exp has passed is rejected as well.
     await act(s, await assertion(s, { ttl: -5 })).expect(401);
@@ -189,7 +190,10 @@ describe('@RequiresOperator', () => {
   it('missing header: 401 Operator identification required', async () => {
     const s = await setup();
     const res = await act(s).expect(401);
-    expect(apiErrorSchema.parse(res.body).message).toBe('Operator identification required');
+    expect(apiErrorSchema.parse(res.body)).toMatchObject({
+      code: 'OPERATOR_IDENTIFICATION_REQUIRED',
+      message: 'Operator identification required',
+    });
     await act(s, 'garbage').expect(401);
   });
 
