@@ -3,6 +3,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessModule } from './access/access.module.js';
 import { BranchesModule } from './branches/branches.module.js';
 import { UsersModule } from './users/users.module.js';
+import { OperatorsModule } from './operators/operators.module.js';
 import { BranchContextInterceptor } from './access/branch-context.interceptor.js';
 import { RolesInterceptor } from './access/roles.interceptor.js';
 import { ConfigModule } from './config/config.module.js';
@@ -14,7 +15,15 @@ import { TenantTransactionInterceptor } from './db/tenant-transaction.intercepto
 import { HealthController } from './health/health.controller.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, AccessModule, BranchesModule, UsersModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    AuthModule,
+    AccessModule,
+    BranchesModule,
+    UsersModule,
+    OperatorsModule,
+  ],
   controllers: [HealthController],
   providers: [
     // Deny by default: every route needs a valid access token unless marked @Public().
