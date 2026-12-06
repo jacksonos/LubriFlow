@@ -12,6 +12,7 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { DatabaseModule } from './db/database.module.js';
 import { RequestContextMiddleware } from './db/request-context.middleware.js';
 import { TenantTransactionInterceptor } from './db/tenant-transaction.interceptor.js';
+import { RequiresOperatorInterceptor } from './operators/requires-operator.interceptor.js';
 import { HealthController } from './health/health.controller.js';
 
 @Module({
@@ -35,6 +36,9 @@ import { HealthController } from './health/health.controller.js';
     { provide: APP_INTERCEPTOR, useClass: BranchContextInterceptor },
     // Must stay AFTER the branch interceptor: @Roles is checked against the role it resolves.
     { provide: APP_INTERCEPTOR, useClass: RolesInterceptor },
+    // Must stay AFTER the roles interceptor and inside the tenant transaction: it consumes the
+    // operator assertion in the same transaction as the action (rolled back with it on failure).
+    { provide: APP_INTERCEPTOR, useClass: RequiresOperatorInterceptor },
   ],
 })
 export class AppModule implements NestModule {

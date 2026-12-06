@@ -12,6 +12,14 @@ export interface AccessTokenClaims {
   bid?: string;
 }
 
+export interface OperatorAssertionClaims {
+  jti: string;
+  sub: string;
+  tid: string;
+  sid: string;
+  bid: string;
+}
+
 export type TokenScope = 'user' | 'shared_device';
 
 @Injectable()
@@ -58,6 +66,23 @@ export class AccessTokenService {
       .setIssuedAt()
       .setExpirationTime(`${c.ttlSeconds}s`)
       .sign(this.key);
+  }
+
+  /** Throws when the token is malformed, expired, not signed with HS256 and our key, or not an assertion. */
+  async verifyOperatorAssertion(token: string): Promise<OperatorAssertionClaims> {
+    const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
+    const { typ, jti, sub, tid, sid, bid } = payload;
+    if (
+      typ !== 'operator_assertion' ||
+      typeof jti !== 'string' ||
+      typeof sub !== 'string' ||
+      typeof tid !== 'string' ||
+      typeof sid !== 'string' ||
+      typeof bid !== 'string'
+    ) {
+      throw new Error('Not an operator assertion');
+    }
+    return { jti, sub, tid, sid, bid };
   }
 
   /** Throws when the token is malformed, expired or not signed with HS256 and our key. */
