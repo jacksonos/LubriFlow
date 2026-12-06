@@ -1,7 +1,9 @@
-import { Outlet, useNavigate } from 'react-router';
+import { Link, Outlet, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { roleLabel } from '@/lib/role-label';
 import { useSession } from '@/features/session/session-context';
+import { EnableSharedModeButton } from '@/features/shared-mode/enable-shared-mode';
+import { canManageUsers } from '@/features/users/can-manage-users';
 
 /**
  * App shell for authenticated screens with a selected branch.
@@ -21,7 +23,20 @@ export function AppLayout() {
             {selectedBranch?.name} · {selectedBranch ? roleLabel(selectedBranch.role) : null}
           </span>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {canManageUsers(selectedBranch?.role) ? (
+            <Button asChild variant="ghost">
+              <Link to="/users">Usuarios</Link>
+            </Button>
+          ) : null}
+          {selectedBranch?.role === 'owner' || selectedBranch?.role === 'admin' ? (
+            <Button asChild variant="ghost">
+              <Link to="/operators">PIN de operarios</Link>
+            </Button>
+          ) : null}
+          {selectedBranch?.role === 'owner' || selectedBranch?.role === 'admin' ? (
+            <EnableSharedModeButton />
+          ) : null}
           <Button
             variant="outline"
             onClick={() => {

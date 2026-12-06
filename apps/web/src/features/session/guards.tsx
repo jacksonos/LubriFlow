@@ -13,7 +13,7 @@ export function FullScreenMessage({ children }: { children: React.ReactNode }) {
 
 /** Requires an authenticated session with `/me` loaded. */
 export function RequireAuth() {
-  const { status, me, isMeLoading, logout } = useSession();
+  const { status, mode, me, isMeLoading, logout } = useSession();
   const location = useLocation();
 
   if (status === 'loading' || (status === 'authenticated' && isMeLoading)) {
@@ -21,6 +21,11 @@ export function RequireAuth() {
   }
   if (status === 'anonymous') {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  if (mode === 'shared_device') {
+    // Shared mode: no /me, and every route except /shared is blocked.
+    if (location.pathname !== '/shared') return <Navigate to="/shared" replace />;
+    return <Outlet />;
   }
   if (!me) {
     return (

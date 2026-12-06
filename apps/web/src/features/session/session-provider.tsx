@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import type { LoginRequest } from '@lubriflow/shared';
 import {
   bootstrapSession,
+  decodeTokenClaims,
   getAccessToken,
   getBranchId,
   getMe,
@@ -44,15 +45,24 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [queryClient, navigate],
   );
 
+  const claims = useMemo(() => decodeTokenClaims(token), [token]);
+  const mode = claims.scope;
+  const deviceBranchId = claims.branchId;
+
+  // A shared device always works on its own branch (X-Branch-Id must equal bid).
+  useEffect(() => {
+    if (mode === 'shared_device' && deviceBranchId) setBranchId(deviceBranchId);
+  }, [mode, deviceBranchId]);
+
   const status: SessionStatus = bootstrapping ? 'loading' : token ? 'authenticated' : 'anonymous';
 
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: getMe,
-    enabled: status === 'authenticated',
+    enabled: status === 'authenticated' && mode === 'user',
     staleTime: 60_000,
   });
-  const me = status === 'authenticated' ? meQuery.data : undefined;
+  const me = status === 'authenticated' && mode === 'user' ? meQuery.data : undefined;
 
   const login = useCallback(
     async (input: LoginRequest) => {
@@ -79,14 +89,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<SessionValue>(
     () => ({
       status,
+      mode,
+      deviceBranchId,
       me,
-      isMeLoading: status === 'authenticated' && meQuery.isPending,
+      isMeLoading: status === 'authenticated' && mode === 'user' && meQuery.isPending,
       login,
       logout,
       selectedBranch,
       selectBranch,
     }),
-    [status, me, meQuery.isPending, login, logout, selectedBranch, selectBranch],
+    [
+      status,
+      mode,
+      deviceBranchId,
+      me,
+      meQuery.isPending,
+      login,
+      logout,
+      selectedBranch,
+      selectBranch,
+    ],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;
